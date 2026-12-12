@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeQuest — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <main class="container page">
+    <div class="row between reveal" style="margin-bottom:22px">
+      <div><div class="eyebrow" id="greetEyebrow"></div><h1 style="font-size:28px;margin-top:6px" id="greet"></h1></div>
+      <a class="btn" href="courses.html">${Icon("book", 16)} Browse all courses</a>
+    </div>
+    <div class="grid dash">
+      <div class="stack" style="gap:24px">
+        <a class="card card-lg spot continue-card reveal" id="continue"></a>
+        <div class="kpis" id="kpis"></div>
+        <section>
+          <div class="section-head" style="margin-top:12px"><h2>In progress</h2></div>
+          <div class="grid course-grid" id="inprogress"></div>
+        </section>
+        <section>
+          <div class="section-head" style="margin-top:12px"><div><h2>Recommended for you</h2><p class="muted small" style="margin-top:4px">Courses you're ready for based on what you've completed.</p></div></div>
+          <div class="grid course-grid" id="recommended"></div>
+        </section>
+      </div>
+      <aside class="stack" style="gap:16px;position:sticky;top:80px">
+        <section class="card reveal" style="--d:.1s">
+          <div class="card-title">${Icon("calendar", 17)}Daily quests<span class="xs faint" style="margin-left:auto;font-weight:500" id="reset"></span></div>
+          <div id="dailies"></div>
+        </section>
+        <section class="card reveal" style="--d:.15s">
+          <div class="card-title">${Icon("users", 17)}Weekly league<span class="pill" style="margin-left:auto">Practice</span></div>
+          <div id="league"></div>
+          <p class="xs faint" style="margin-top:10px">Compete against practice rivals ranked by total XP.</p>
+        </section>
+        <section class="card spot reveal" style="--d:.2s">
+          <div class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:14px"><span id="byteMark" style="width:40px;flex:none"></span>
+            <div><b>Not sure what to learn next?</b><p class="muted small" style="margin:4px 0 12px">Byte, your AI mentor, can recommend a course based on your progress.</p>
+            <button class="btn btn-sm btn-primary" id="askByte">${Icon("message", 14)} Ask Byte</button></div></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script src="js/data.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/mentor.js"></script>
+  <script>
+    document.querySelectorAll("main").forEach(r => r.innerHTML = r.innerHTML.replace(/\$\{Icon\("(\w+)", (\d+)\)\}/g, (_, n, s) => Icon(n, +s)));
+    if (Game.requireAuth()) {
+      Game.nav("dash");
+      const s = Game.state, L = Game.levelInfo(s.xp), h = new Date().getHours();
+      document.getElementById("greetEyebrow").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+      document.getElementById("greet").textContent = `${h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"}, ${s.name}`;
+
+      // Continue where you left off
+      const started = COURSES.filter(c => { const p = Game.courseProgress(c); return p.done > 0 && p.done < p.total; });
+      const course = started.sort((a, b) => Game.courseProgress(b).done - Game.courseProgress(a).done)[0] || COURSES.find(c => Game.courseProgress(c).done < c.missions.length) || COURSES[0];
+      const nextM = Game.nextStep(course), info = Game.stepInfo(course, nextM), p = Game.courseProgress(course);
+      const cc = document.getElementById("continue");
+      cc.href = `mission.html?m=${nextM.id}`; cc.style.setProperty("--c", course.color);
+      cc.innerHTML = `<span class="mono-tile lg" style="--c:${course.color}">${course.mono}</span>
+        <div><div class="eyebrow">${p.done ? "Continue learning" : "Start here"}</div>
+          <h2 style="font-size:22px;margin:6px 0 4px">${Game.esc(nextM.title.replace("BOSS: ", ""))}</h2>
+          <div class="muted small">${course.name} · Chapter ${info.chapter}: ${info.chapterName} · Step ${info.step} of ${info.steps}${nextM.boss ? " · Boss fight" : ""}</div>
+          <div class="bar" style="--c:${course.color};margin-top:14px;max-width:420px"><i style="width:${p.pct}%"></i></div></div>
+        <span class="btn btn-primary btn-lg">${Icon("play", 15)} ${p.done ? "Resume" : "Start"}</span>`;
+
+      const kpis = [["star", "Level", L.level, `${L.into}/${L.need} XP to next`, "stat-xp"], ["zap", "Total XP", s.xp, Game.rankFor(L.level), "stat-xp"], ["flame", "Day streak", s.streak, s.freezes ? `${s.freezes} freeze${s.freezes > 1 ? "s" : ""} ready` : "Come back tomorrow", "stat-flame"], ["checkCircle", "Steps done", Object.keys(s.done).length, `${s.bosses || 0} bosses defeated`, ""]];
+      document.getElementById("kpis").innerHTML = kpis.map(([i, l, v, sub, cls], k) => `<div class="card kpi spot reveal" style="--d:${k * .05}s"><div class="k-label"><span class="${cls}">${Icon(i, 15)}</span>${l}</div><div class="k-val" data-count="${v}">0</div><div class="xs faint">${sub}</div></div>`).join("");
+      document.querySelectorAll("[data-count]").forEach(el => Game.FX.countUp(el, +el.dataset.count, 1100));
+
+      const inprog = COURSES.filter(c => Game.courseProgress(c).done > 0);
+      document.getElementById("inprogress").innerHTML = inprog.length ? inprog.map((c, i) => Game.courseCard(c, i * .05)).join("") : `<div class="card muted small" style="grid-column:1/-1">You haven't started a course yet. Your progress will show up here.</div>`;
+      const rec = COURSES.filter(c => Game.courseProgress(c).done === 0 && Game.prereqsMet(c)).slice(0, 6);
+      document.getElementById("recommended").innerHTML = rec.map((c, i) => Game.courseCard(c, i * .05)).join("");
+
+      function renderDailies() {
+        document.getElementById("dailies").innerHTML = Game.dailyQuests().map(q => `
+          <div class="quest ${q.complete ? "complete" : ""}">
+            <span class="q-ico">${Icon(q.complete ? "check" : q.icon, 16)}</span>
+            <div class="q-body"><div class="row between" style="gap:6px"><span style="font-weight:550">${q.name}</span><span class="xs stat-gold">+${q.gold}${q.gems ? ` · +${q.gems} gem` : ""}</span></div>
+              <div class="bar"><i style="width:${Math.min(100, q.have / q.need * 100)}%"></i></div></div>
+            ${q.claimed ? `<span class="pill success" style="height:26px">Claimed</span>` : q.complete ? `<button class="btn btn-gold btn-sm" data-claim="${q.id}">Claim</button>` : `<span class="xs faint mono">${Math.min(q.have, q.need)}/${q.need}</span>`}
+          </div>`).join("");
+      }
+      renderDailies();
+      document.getElementById("dailies").onclick = e => { const b = e.target.closest("[data-claim]"); if (b) { Game.claimDaily(b.dataset.claim, b); renderDailies(); } };
+      const mid = new Date(); mid.setUTCHours(24, 0, 0, 0);
+      document.getElementById("reset").textContent = `Resets in ${Math.ceil((mid - Date.now()) / 36e5)}h`;
+
+      const rivals = [["Kiro", "#2b8a9a"], ["Draco", "#c8683a"], ["Vix", "#8a6cc0"], ["Nyx", "#5d7fa8"], ["Elm", "#3e9d6e"], ["Juno", "#c9a046"]];
+      const week = Math.floor(Date.now() / 6048e5);
+      const rows = rivals.map(([n, c], i) => ({ n, c, xp: Math.max(10, Math.round(s.xp * (.5 + ((i * 37 + week * 13) % 100) / 80)) + ((i * 53 + week) % 120)) }));
+      rows.push({ n: s.name, me: true, xp: s.xp });
+      rows.sort((a, b) => b.xp - a.xp);
+      document.getElementById("league").innerHTML = rows.map((r, i) => `<div class="leader ${r.me ? "me" : ""}"><span class="rk">${i + 1}</span>${r.me ? Game.avatar(s, 26) : Game.avatar({ name: r.n, color: r.c }, 26)}<span style="flex:1">${Game.esc(r.n)}${r.me ? ' <span class="xs faint">(you)</span>' : ""}</span><b>${r.xp.toLocaleString()}</b></div>`).join("");
+
+      document.getElementById("byteMark").innerHTML = Game.mark();
+      document.getElementById("askByte").onclick = () => { Mentor.toggle(true); Mentor.ask("What should I learn first?"); };
+      Game.FX.reveal();
+    }
+  </script>
+</body>
+</html>

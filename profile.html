@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeQuest — Profile</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <main class="container page">
+    <section class="card card-lg profile-head reveal" id="head"></section>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <section id="tab-overview"></section>
+    <section id="tab-badges" class="hidden"></section>
+    <section id="tab-shop" class="hidden"></section>
+    <section id="tab-settings" class="hidden"></section>
+  </main>
+  <script src="js/data.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/mentor.js"></script>
+  <script>
+    const SHOP = [
+      { id: "potion", icon: "flask", name: "Hint Potion", desc: "Unlocks one extra hint from Byte.", gold: 30, consumable: true },
+      { id: "freeze", icon: "snowflake", name: "Streak Freeze", desc: "Protects your streak if you miss a day.", gold: 60, consumable: true },
+      { id: "title-bug", icon: "tag", name: "Title: Bug Slayer", desc: "Shown under your name on your profile.", gold: 80, kind: "title", value: "Bug Slayer" },
+      { id: "title-mentor", icon: "tag", name: "Title: Byte's Apprentice", desc: "For learners who always ask questions.", gold: 120, kind: "title", value: "Byte's Apprentice" },
+      { id: "title-arch", icon: "crown", name: "Title: Arch-Debugger", desc: "A title of legend.", gems: 15, kind: "title", value: "Arch-Debugger" },
+      { id: "frame-gold", icon: "frame", name: "Gold Frame", desc: "A glowing gold ring around your avatar.", gems: 5, kind: "frame", value: "frame-gold" },
+      { id: "frame-neon", icon: "frame", name: "Steel Frame", desc: "A cool steel-blue ring around your avatar.", gems: 8, kind: "frame", value: "frame-neon" },
+      { id: "frame-ember", icon: "frame", name: "Ember Frame", desc: "A fiery orange ring around your avatar.", gems: 12, kind: "frame", value: "frame-ember" }
+    ];
+    const TABS = [["overview", "grid", "Overview"], ["badges", "trophy", "Achievements"], ["shop", "bag", "Shop"], ["settings", "sliders", "Account settings"]];
+
+    if (Game.requireAuth()) {
+      const s = Game.state;
+      const navKey = { badges: "badges", shop: "shop" }[location.hash.slice(1)] || "";
+      Game.nav(navKey);
+      document.getElementById("tabs").innerHTML = TABS.map(([k, i, t]) => `<button data-tab="${k}">${Icon(i, 16)}${t}</button>`).join("");
+
+      function head() {
+        const L = Game.levelInfo(s.xp);
+        document.getElementById("head").innerHTML = `
+          ${Game.avatar(s, 88, "ring")}
+          <div>
+            <div class="eyebrow">${Game.rankFor(L.level)}${s.equipped.title ? ` · <span style="color:var(--gold)">${Game.esc(s.equipped.title)}</span>` : ""}${Game.isGuest() ? " · Guest" : ""}</div>
+            <h1 style="font-size:30px;margin:6px 0 12px">${Game.esc(s.name)}</h1>
+            <div class="row" style="gap:12px"><span class="mono small" style="color:var(--accent-text);font-weight:600">LV ${L.level}</span><div class="bar xp lg" style="width:min(320px,55vw)"><i id="headXp"></i></div><span class="xs muted">${L.into}/${L.need} XP</span></div>
+          </div>
+          <div class="row" style="gap:8px">
+            <span class="pill stat-xp">${Icon("zap", 13)} ${s.xp.toLocaleString()} XP</span><span class="pill stat-flame">${Icon("flame", 13)} ${s.streak} day${s.streak === 1 ? "" : "s"}</span>
+            <span class="pill stat-gold">${Icon("gold", 13)} ${s.gold}</span><span class="pill stat-gem">${Icon("gem", 13)} ${s.gems}</span>
+          </div>`;
+        requestAnimationFrame(() => document.getElementById("headXp").style.width = L.pct + "%");
+      }
+
+      function overview() {
+        const days = [...Array(119)].map((_, i) => { const d = new Date(Date.now() - (118 - i) * 864e5).toISOString().slice(0, 10), n = s.activity[d] || 0; return `<i class="${n >= 4 ? "l3" : n >= 2 ? "l2" : n ? "l1" : ""}" title="${d}: ${n} reward${n === 1 ? "" : "s"}"></i>`; }).join("");
+        const stats = [["Steps completed", Object.keys(s.done).length], ["Bosses defeated", s.bosses || 0], ["First-try solutions", s.firstTry || 0], ["Achievements", `${s.badges.length}/${Game.ACHIEVEMENTS.length}`], ["Questions asked to Byte", s.chats || 0], ["Hint potions", s.potions], ["Streak freezes", s.freezes]];
+        document.getElementById("tab-overview").innerHTML = `
+          <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+            <div class="card spot reveal"><div class="card-title">${Icon("sparkles", 17)}Stats</div>${stats.map(([k, v]) => `<div class="prereq-item"><span style="flex:1" class="muted">${k}</span><b>${v}</b></div>`).join("")}</div>
+            <div class="card spot reveal" style="--d:.05s"><div class="card-title">${Icon("layers", 17)}Course progress</div>
+              ${COURSES.map(c => { const p = Game.courseProgress(c); return `<a href="course.html?c=${c.id}" class="row" style="gap:10px;margin-bottom:10px;flex-wrap:nowrap"><span class="mono-tile sm" style="--c:${c.color}">${c.mono}</span><div style="flex:1;min-width:0"><div class="row between small" style="gap:6px"><span>${c.name}</span><span class="xs faint">${p.done}/${p.total}</span></div><div class="bar" style="--c:${c.color};margin-top:5px;height:4px"><i style="width:${p.pct}%"></i></div></div></a>`; }).join("")}</div>
+            <div class="card spot reveal" style="--d:.1s"><div class="card-title">${Icon("calendar", 17)}Activity, last 17 weeks</div><div class="heatmap">${days}</div>
+              <div class="row xs faint" style="gap:6px;margin-top:12px">Less <span class="heatmap" style="display:inline-grid;grid-template-rows:12px"><i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i></span> More</div></div>
+          </div>`;
+      }
+
+      function badges() {
+        document.getElementById("tab-badges").innerHTML = `<p class="muted small" style="margin-bottom:16px">${s.badges.length} of ${Game.ACHIEVEMENTS.length} unlocked</p><div class="grid badge-grid">${Game.ACHIEVEMENTS.map((a, i) => {
+          const got = s.badges.includes(a.id);
+          return `<div class="card spot badge reveal ${got ? "" : "locked"}" style="--d:${i * .03}s"><span class="b-ico">${Icon(got ? a.icon : "lock", 20)}</span><div><h4>${a.name}</h4><p class="xs muted">${a.desc}</p><span class="xs stat-gem" style="display:inline-flex;gap:4px;align-items:center;margin-top:6px">${Icon("gem", 12)} ${a.gems}</span></div></div>`;
+        }).join("")}</div>`;
+      }
+
+      function shop() {
+        document.getElementById("tab-shop").innerHTML = `<p class="muted small" style="margin-bottom:16px">Earn gold from steps and daily quests, and gems from bosses and achievements.</p><div class="grid shop-grid">${SHOP.map((it, i) => {
+          const owned = !it.consumable && s.inventory.includes(it.id), equipped = owned && s.equipped[it.kind] === it.value;
+          const can = it.gold ? s.gold >= it.gold : s.gems >= it.gems;
+          const price = it.gold ? `${Icon("gold", 14)} ${it.gold}` : `${Icon("gem", 14)} ${it.gems}`;
+          const qty = it.id === "potion" ? s.potions : it.id === "freeze" ? s.freezes : null;
+          const color = it.value && it.value.startsWith("frame") ? { "frame-gold": "#c9a046", "frame-neon": "#6a9fc4", "frame-ember": "#c8683a" }[it.value] : "";
+          return `<div class="card spot shop-item reveal" style="--d:${i * .03}s"><div class="row between"><span class="s-ico" style="${color ? `color:${color}` : ""}">${Icon(it.icon, 20)}</span>${equipped ? `<span class="pill accent">Equipped</span>` : owned ? `<span class="pill">Owned</span>` : qty !== null ? `<span class="pill">You have ${qty}</span>` : ""}</div>
+            <h4>${it.name}</h4><p>${it.desc}</p>
+            ${owned ? `<button class="btn btn-sm" data-equip="${it.id}">${equipped ? "Unequip" : "Equip"}</button>` : `<button class="btn btn-sm ${can ? "btn-gold" : ""}" data-buy="${it.id}" ${can ? "" : "disabled"}>${price}<span>${can ? "Buy" : "Not enough"}</span></button>`}</div>`;
+        }).join("")}</div>`;
+      }
+      document.getElementById("tab-shop").onclick = e => {
+        const b = e.target.closest("[data-buy]"), q = e.target.closest("[data-equip]");
+        if (b) {
+          const it = SHOP.find(x => x.id === b.dataset.buy);
+          if (it.gold) { if (s.gold < it.gold) return; s.gold -= it.gold; } else { if (s.gems < it.gems) return; s.gems -= it.gems; }
+          if (it.id === "potion") s.potions++; else if (it.id === "freeze") s.freezes++; else { s.inventory.push(it.id); s.equipped[it.kind] = it.value; }
+          s.bought = true; Game.save(); Game.renderHud(true);
+          Game.Sound.play("coin"); Game.FX.burstFrom(b, { count: 50, colors: ["#f2b544", "#ffd98a", "#fff"] });
+          Game.toast(`Purchased <b>${it.name}</b>`, "gold", it.icon); Game.checkAchievements();
+          head(); shop(); refreshAvatars(); Game.FX.reveal();
+        }
+        if (q) {
+          const it = SHOP.find(x => x.id === q.dataset.equip);
+          s.equipped[it.kind] = s.equipped[it.kind] === it.value ? null : it.value;
+          Game.save(); Game.Sound.play("tab"); head(); shop(); refreshAvatars(); Game.FX.reveal();
+        }
+      };
+
+      function settings() {
+        const guest = Game.isGuest();
+        document.getElementById("tab-settings").innerHTML = `<div class="card card-lg reveal">
+          <div class="settings-row"><div><h4>Profile picture</h4><p class="muted">Upload a PNG, JPG, WebP or GIF. It's cropped to a square automatically.</p></div>
+            <div class="avatar-picker"><span id="setAv"></span><div class="stack" style="gap:10px">
+              <div class="row" style="gap:8px"><label class="btn btn-sm upload-btn">${Icon("upload", 14)} Upload image<input type="file" id="avFile" accept="image/png,image/jpeg,image/webp,image/gif"></label>${s.img ? `<button class="btn btn-sm btn-ghost" id="avRemove">${Icon("trash", 14)} Remove</button>` : ""}</div>
+              <div><div class="xs faint" style="margin-bottom:6px">Background color (used when no image is set)</div><div class="swatches" id="sw">${Game.COLORS.map(c => `<button style="background:${c}" class="${c === s.color ? "sel" : ""}" data-c="${c}" aria-label="Color"></button>`).join("")}</div></div>
+              <div class="error-msg" id="avErr" style="margin:0;min-height:0"></div></div></div></div>
+          <div class="settings-row"><div><h4>Display name</h4><p class="muted">Shown on your profile and in the league.</p></div>
+            <form class="row" id="nameForm" style="gap:8px;max-width:420px;flex-wrap:nowrap"><input type="text" id="dispName" value="${Game.esc(s.name)}" maxlength="24"><button class="btn">Save</button></form></div>
+          <div class="settings-row"><div><h4>Password</h4><p class="muted">${guest ? "Guests don't have a password." : "Change the password you use to log in."}</p></div>
+            ${guest ? `<div><a class="btn btn-primary" href="login.html#signup">${Icon("key", 15)} Create an account</a><p class="xs faint" style="margin-top:8px">Your guest progress carries over to your new account.</p></div>`
+            : `<form id="pwForm" class="stack" style="gap:10px;max-width:420px"><input type="password" id="oldPw" placeholder="Current password" autocomplete="current-password"><input type="password" id="newPw" placeholder="New password (6+ characters)" autocomplete="new-password"><div class="row" style="gap:10px"><button class="btn">Update password</button><span class="small" id="pwMsg"></span></div></form>`}</div>
+          <div class="settings-row"><div><h4>Sound effects</h4><p class="muted">Clicks, rewards, boss hits and level-up sounds.</p></div>
+            <div class="row"><label class="switch"><input type="checkbox" id="snd" ${Game.Sound.muted ? "" : "checked"}><span></span></label><button class="btn btn-sm btn-ghost" id="sndTest">Play a sample</button></div></div>
+          <div class="settings-row"><div><h4>Theme</h4><p class="muted">Dark is easier on the eyes for long sessions.</p></div>
+            <div class="row"><label class="switch"><input type="checkbox" id="thm" ${document.documentElement.dataset.theme === "light" ? "" : "checked"}><span></span></label><span class="small muted">Dark mode</span></div></div>
+          <div class="settings-row"><div><h4>Color theme</h4><p class="muted">Accent color for buttons, highlights and progress bars.</p></div>
+            <div class="theme-grid" id="accentGrid" style="margin:0;max-width:420px"></div></div>
+          <div class="settings-row"><div><h4>Cursor glow</h4><p class="muted">The light that follows your mouse across the background. Pick a style, color, strength, size and how fast it follows.</p></div>
+            <div class="settings-glow" id="glowSettings"></div></div>
+          <div class="settings-row"><div><h4 style="color:var(--danger)">Danger zone</h4><p class="muted">Resetting erases all XP, rewards and course progress.</p></div>
+            <div class="row" style="gap:8px"><button class="btn btn-danger" id="resetAll">${Icon("trash", 14)} Reset progress</button><button class="btn" onclick="Game.logout()">${Icon("logout", 14)} Log out</button></div></div>
+        </div>`;
+        document.getElementById("setAv").innerHTML = Game.avatar(s, 72, "ring");
+        document.getElementById("avFile").onchange = async e => {
+          try { s.img = await Game.readAvatar(e.target.files[0]); Game.save(); Game.Sound.play("unlock"); Game.toast("Profile picture updated", "success", "image"); refreshAll(); }
+          catch (er) { document.getElementById("avErr").innerHTML = Icon("alert", 14) + Game.esc(er.message); Game.Sound.play("error"); }
+        };
+        const rm = document.getElementById("avRemove"); if (rm) rm.onclick = () => { s.img = null; Game.save(); refreshAll(); };
+        document.getElementById("sw").onclick = e => { const b = e.target.closest("button"); if (!b) return; s.color = b.dataset.c; Game.save(); refreshAll(); };
+        document.getElementById("nameForm").onsubmit = e => { e.preventDefault(); const v = document.getElementById("dispName").value.trim(); if (!v) return; s.name = v.slice(0, 24); Game.save(); Game.toast("Display name saved", "success", "check"); refreshAll(); };
+        const pf = document.getElementById("pwForm");
+        if (pf) pf.onsubmit = async e => { e.preventDefault(); const m = document.getElementById("pwMsg");
+          try { await Game.changePassword(document.getElementById("oldPw").value, document.getElementById("newPw").value); m.style.color = "var(--success)"; m.textContent = "Password updated."; pf.reset(); Game.Sound.play("pass"); }
+          catch (er) { m.style.color = "var(--danger)"; m.textContent = er.message; Game.Sound.play("error"); } };
+        document.getElementById("snd").onchange = e => { Game.Sound.muted = !e.target.checked; if (e.target.checked) Game.Sound.play("success"); };
+        document.getElementById("sndTest").onclick = () => { const was = Game.Sound.muted; Game.Sound.muted = false; Game.Sound.play("level"); Game.Sound.muted = was; };
+        document.getElementById("thm").onchange = () => Game.toggleTheme();
+        const drawAccents = () => { const cur = Game.LS.get("cq_accent", "midnight"); document.getElementById("accentGrid").innerHTML = Game.ACCENTS.map(([k, n, g]) => `<button class="theme-chip ${k === cur ? "sel" : ""}" data-a="${k}"><i style="background:${g}"></i>${n}</button>`).join(""); };
+        drawAccents();
+        document.getElementById("accentGrid").onclick = e => { const b = e.target.closest("[data-a]"); if (b) { Game.setAccent(b.dataset.a); drawAccents(); Game.glowControls(document.getElementById("glowSettings")); } };
+        Game.glowControls(document.getElementById("glowSettings"));
+        document.getElementById("resetAll").onclick = () => {
+          const bg = Game.modal(`<div class="modal-icon gold">${Icon("alert", 32)}</div><h2>Reset all progress?</h2><p class="muted">This permanently erases your XP, gold, gems, achievements and course progress. Your account and avatar are kept.</p>
+            <div class="row" style="justify-content:center;margin-top:22px"><button class="btn" data-close>Cancel</button><button class="btn btn-primary" id="confirmReset" style="background:var(--danger)">Erase progress</button></div>`);
+          bg.querySelector("#confirmReset").onclick = () => { Object.assign(s, { xp: 0, gold: 50, gems: 0, done: {}, badges: [], inventory: [], equipped: {}, potions: 1, freezes: 0, firstTry: 0, bosses: 0, chats: 0, known: [], activity: {}, hintsUsed: {}, bought: false }); Game.save(); location.reload(); };
+        };
+      }
+      function refreshAvatars() { const b = document.getElementById("acctBtn"); if (b) b.querySelector(".avatar").outerHTML = Game.avatar(s, 28); }
+      function refreshAll() { head(); settings(); refreshAvatars(); Game.FX.reveal(); }
+
+      function show(t) {
+        if (!TABS.some(x => x[0] === t)) t = "overview";
+        document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+        TABS.forEach(([k]) => document.getElementById("tab-" + k).classList.toggle("hidden", k !== t));
+        document.querySelectorAll(".nav a").forEach(a => a.classList.toggle("active", a.getAttribute("href") === "profile.html#" + t));
+        Game.FX.reveal();
+      }
+      document.getElementById("tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; history.replaceState(null, "", "#" + b.dataset.tab); show(b.dataset.tab); };
+      addEventListener("hashchange", () => show(location.hash.slice(1)));
+      head(); overview(); badges(); shop(); settings();
+      show(location.hash.slice(1));
+    }
+  </script>
+</body>
+</html>

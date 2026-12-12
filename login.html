@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeQuest — Log in</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <main class="auth-page">
+    <aside class="auth-side">
+      <div>
+        <div class="row" style="gap:10px"><span id="sideMark" style="width:34px;display:inline-block"></span><b style="font-size:17px">CodeQuest</b></div>
+        <h2>Pick up right where you left off.</h2>
+        <p class="muted" style="max-width:420px">Your XP, streak, achievements and course progress are saved to your account.</p>
+        <div class="auth-list" id="perks"></div>
+      </div>
+      <div class="card" style="max-width:420px;background:color-mix(in srgb, var(--surface) 70%, transparent)">
+        <div class="row" style="gap:10px;flex-wrap:nowrap;align-items:flex-start"><span id="quoteMark" style="width:32px;flex:none"></span>
+          <p class="small muted">“Stuck on a loop? Ask me. I'll point you in the right direction without giving the answer away.”<br><b style="color:var(--text)">Byte</b>, your AI mentor</p></div>
+      </div>
+    </aside>
+
+    <section class="auth-main">
+      <div class="auth-card">
+        <h1 id="title">Welcome back</h1>
+        <p class="muted" id="sub" style="margin-top:6px">Log in to continue your progress.</p>
+        <div class="oauth-grid" id="oauth"></div>
+        <div class="divider" id="oauthDivider">or use a username</div>
+        <div class="seg" id="seg"><span class="thumb"></span><button type="button" class="active" data-tab="login">Log in</button><button type="button" data-tab="signup">Sign up</button></div>
+
+        <form id="form" novalidate>
+          <label class="lbl" for="user">Username</label>
+          <input type="text" id="user" autocomplete="username" placeholder="e.g. ada_codes" required>
+          <label class="lbl" for="pass">Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="pass" autocomplete="current-password" placeholder="At least 6 characters" required style="padding-right:44px">
+            <button type="button" class="icon-btn" id="showPw" aria-label="Show password" style="width:32px;height:32px"></button>
+          </div>
+          <div id="signupExtra" class="hidden">
+            <div class="strength" id="strength"><i></i><i></i><i></i><i></i></div>
+            <div class="field-hint" id="strengthText">Use 8+ characters with a mix of letters, numbers and symbols.</div>
+            <label class="lbl">Profile picture</label>
+            <div class="avatar-picker">
+              <span id="avPreview"></span>
+              <div class="stack" style="gap:10px">
+                <div class="row" style="gap:8px">
+                  <label class="btn btn-sm upload-btn">Upload PNG or JPG<input type="file" id="avFile" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+                  <button type="button" class="btn btn-sm btn-ghost hidden" id="avClear">Remove</button>
+                </div>
+                <div class="swatches" id="swatches"></div>
+              </div>
+            </div>
+          </div>
+          <div class="error-msg" id="err" role="alert"></div>
+          <button class="btn btn-primary btn-lg btn-block" id="submit" style="margin-top:4px">Log in</button>
+        </form>
+
+        <div class="divider">or</div>
+        <button class="btn btn-lg btn-block" id="guest">Continue as guest</button>
+        <p class="xs faint" style="margin-top:18px;text-align:center">Username accounts are stored in this browser, with salted and hashed passwords.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/data.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/auth-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    Game.nav("");
+    ["sideMark", "quoteMark"].forEach(id => document.getElementById(id).innerHTML = Game.mark());
+    document.getElementById("perks").innerHTML = [["zap", "Earn XP and level up from Initiate to Luminary"], ["layers", "20 career-focused courses, from Python and SQL to cloud and security"], ["message", "An AI mentor on every page"], ["book", "Audio lessons you can listen to"]]
+      .map(([i, t]) => `<div>${Icon(i, 18)}<span>${t}</span></div>`).join("");
+    const next = new URLSearchParams(location.search).get("next") || "map.html";
+    const safeNext = /^[\w.-]+\.html(\?[\w=&%.-]*)?$/.test(next) ? next : "map.html";
+    let mode = "login", color = Game.COLORS[0], img = null;
+
+    const preview = () => {
+      const u = document.getElementById("user").value.trim() || "You";
+      document.getElementById("avPreview").innerHTML = Game.avatar({ name: u, color, img }, 64);
+      document.getElementById("avClear").classList.toggle("hidden", !img);
+    };
+    document.getElementById("swatches").innerHTML = Game.COLORS.map((c, i) => `<button type="button" style="background:${c}" class="${i ? "" : "sel"}" data-c="${c}" aria-label="Color ${i + 1}"></button>`).join("");
+    document.getElementById("swatches").onclick = e => { const b = e.target.closest("button"); if (!b) return; document.querySelectorAll("#swatches button").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); color = b.dataset.c; preview(); };
+    document.getElementById("avFile").onchange = async e => {
+      try { img = await Game.readAvatar(e.target.files[0]); preview(); Game.Sound.play("pass"); }
+      catch (er) { document.getElementById("err").innerHTML = Icon("alert", 15) + er.message; }
+      e.target.value = "";
+    };
+    document.getElementById("avClear").onclick = () => { img = null; preview(); };
+    document.getElementById("user").addEventListener("input", preview);
+
+    const pass = document.getElementById("pass"), showPw = document.getElementById("showPw");
+    showPw.innerHTML = Icon("eye", 16);
+    showPw.onclick = () => { pass.type = pass.type === "password" ? "text" : "password"; };
+    pass.addEventListener("input", () => {
+      const v = pass.value; let sc = 0;
+      if (v.length >= 6) sc++; if (v.length >= 10) sc++; if (/\d/.test(v) && /[a-z]/i.test(v)) sc++; if (/[^a-z0-9]/i.test(v)) sc++;
+      const cols = ["var(--danger)", "var(--warning)", "#a3d65c", "var(--success)"];
+      document.querySelectorAll("#strength i").forEach((el, i) => el.style.background = i < sc ? cols[sc - 1] : "");
+      document.getElementById("strengthText").textContent = v ? ["Too short", "Weak", "Okay", "Good", "Strong"][sc] + " password" : "Use 8+ characters with a mix of letters, numbers and symbols.";
+    });
+
+    function setMode(m) {
+      mode = m;
+      document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("active", b.dataset.tab === m));
+      document.getElementById("seg").classList.toggle("right", m === "signup");
+      document.getElementById("signupExtra").classList.toggle("hidden", m !== "signup");
+      document.getElementById("title").textContent = m === "signup" ? "Create your account" : "Welcome back";
+      document.getElementById("sub").textContent = m === "signup" ? "It's free. Your progress is saved automatically." : "Log in to continue your progress.";
+      document.getElementById("submit").textContent = m === "signup" ? "Create account" : "Log in";
+      pass.autocomplete = m === "signup" ? "new-password" : "current-password";
+      document.getElementById("err").textContent = "";
+      preview();
+    }
+    document.querySelectorAll("#seg button").forEach(b => b.onclick = () => setMode(b.dataset.tab));
+    setMode(location.hash === "#signup" ? "signup" : "login");
+
+    document.getElementById("form").onsubmit = async e => {
+      e.preventDefault();
+      const btn = document.getElementById("submit"); btn.disabled = true;
+      try {
+        if (mode === "signup") await Game.signup(document.getElementById("user").value, pass.value, { color, img });
+        else await Game.login(document.getElementById("user").value, pass.value);
+        Game.Sound.play("success");
+        location.href = safeNext;
+      } catch (er) {
+        document.getElementById("err").innerHTML = Icon("alert", 15) + Game.esc(er.message);
+        Game.Sound.play("error");
+        const card = document.querySelector(".auth-card"); card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+        btn.disabled = false;
+      }
+    };
+    document.getElementById("guest").onclick = () => { Game.guest(); location.href = safeNext; };
+
+    /* ---------- Social sign-in ---------- */
+    const oauth = document.getElementById("oauth"), errEl = document.getElementById("err");
+    const showErr = m => { errEl.innerHTML = Icon("alert", 15) + Game.esc(m); };
+    oauth.innerHTML = Auth.buttons();
+    if (!oauth.children.length) { oauth.remove(); document.getElementById("oauthDivider").remove(); }
+    oauth.onclick = async e => {
+      const b = e.target.closest("[data-provider]"); if (!b) return;
+      oauth.querySelectorAll("button").forEach(x => x.disabled = true); b.classList.add("busy");
+      try { await Auth.signIn(b.dataset.provider); }
+      catch (er) { showErr(er.message); oauth.querySelectorAll("button").forEach(x => x.disabled = false); b.classList.remove("busy"); }
+    };
+    Auth.complete().then(r => {
+      if (!r) return;
+      const n = typeof r === "string" ? new URLSearchParams(r).get("next") : null;
+      Game.Sound.play("success");
+      location.replace(n && /^[\w.-]+\.html(\?[\w=&%.-]*)?$/.test(n) ? n : "map.html");
+    }).catch(er => showErr(er.message || "Sign-in failed. Please try again."));
+  </script>
+</body>
+</html>

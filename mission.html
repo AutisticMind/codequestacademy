@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeQuest — Lesson</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body class="ide">
+  <main class="ide-shell">
+    <div class="ide-top" id="top"></div>
+    <div class="ide-main">
+      <article class="lesson-pane" id="lesson"></article>
+      <section class="code-pane" id="pane">
+        <div class="boss-panel hidden" id="boss">
+          <div class="row between" style="font-size:13px"><b class="row" style="gap:8px;color:#ff8597">${Icon("crown", 15)}<span id="bossName"></span></b><span class="mono xs" style="color:#ff8597" id="bossHpText"></span></div>
+          <div class="boss-hp"><i id="bossHp" style="width:100%"></i><b id="bossFlash"></b></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/data.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/mentor.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/pyrun.js"></script>
+  <script src="js/terminal.js"></script>
+  <script src="js/workspaces.js"></script>
+  <script src="js/workspaces-more.js"></script>
+  <script src="js/modeler.js"></script>
+  <script src="js/workspaces-career.js"></script>
+  <script>
+    document.querySelectorAll("main").forEach(r => r.innerHTML = r.innerHTML.replace(/\$\{Icon\("(\w+)", (\d+)\)\}/g, (_, n, s) => Icon(n, +s)));
+    document.body.dataset.mentor = "pending";
+    if (Game.requireAuth()) {
+      Game.nav("courses");
+      const [course, mission] = findMission(new URLSearchParams(location.search).get("m"));
+      if (!mission) location.href = "courses.html";
+      else if (!Game.prereqsMet(course)) {
+        const bg = Game.gate(course, () => start(course, mission));
+        bg.addEventListener("click", e => { if (e.target === bg || e.target.closest("[data-close]")) location.href = "course.html?c=" + course.id; });
+      } else start(course, mission);
+    }
+
+    function start(course, mission) {
+      const s = Game.state, info = Game.stepInfo(course, mission), [monLang, fileName, langName] = Game.langInfo(mission.lang);
+      const draftKey = "cq_draft_" + Game.user + "_" + mission.id;
+      const prevM = course.missions[mission.index - 1], nextM = course.missions[mission.index + 1];
+      let lastResults = null, runs = 0, completed = !!s.done[mission.id], editor = null;
+      document.title = `${mission.title.replace("BOSS: ", "")} · ${course.name} — CodeQuest`;
+      document.documentElement.style.setProperty("--c", course.color);
+
+      /* ---------- Top bar: breadcrumbs + step tracker ---------- */
+      document.getElementById("top").innerHTML = `
+        <nav class="crumbs"><a href="courses.html">Courses</a>${Icon("chevronRight", 13)}<a href="course.html?c=${course.id}">${course.name}</a>${Icon("chevronRight", 13)}<span>Chapter ${info.chapter}: ${info.chapterName}</span>${Icon("chevronRight", 13)}<span style="color:var(--text);font-weight:550">Step ${info.step} of ${info.steps}</span></nav>
+        <div class="stepper" aria-label="Steps in this chapter">
+          ${info.list.map((m, i) => `${i ? '<span class="sep"></span>' : ""}<a href="mission.html?m=${m.id}" title="${Game.esc(m.title)}" class="${m.id === mission.id ? "current" : s.done[m.id] ? "done" : ""}">${s.done[m.id] && m.id !== mission.id ? Icon("check", 12) : m.boss ? Icon("crown", 12) : ""}${m.boss ? "Boss" : "Step " + (i + 1)}</a>`).join("")}
+        </div>`;
+
+      /* ---------- Lesson pane ---------- */
+      const L = document.getElementById("lesson");
+      L.innerHTML = `
+        <div class="row" id="lessonMeta" style="gap:8px"><span class="pill accent">Chapter ${info.chapter} · Step ${info.step} of ${info.steps}</span>${mission.boss ? `<span class="pill danger">${Icon("crown", 12)} Boss fight</span>` : ""}${completed ? `<span class="pill success">${Icon("check", 12)} Completed</span>` : ""}</div>
+        <h1 data-say="${Game.esc(mission.title.replace("BOSS: ", "Boss fight: "))}">${Game.esc(mission.title.replace("BOSS: ", ""))}</h1>
+        <div class="audio-player" id="player">
+          <button class="play" id="playBtn" aria-label="Play audio lesson">${Icon("play", 15)}</button>
+          <div class="a-body"><b>Audio lesson <span class="eq hidden" id="eq"><i></i><i></i><i></i></span></b><span class="xs muted" id="aStatus">Listen to this lesson read aloud</span><div class="bar"><i id="aBar"></i></div></div>
+          <button class="icon-btn" id="aRestart" aria-label="Restart audio" title="Restart">${Icon("reset", 16)}</button>
+          <select id="aRate" class="sm" aria-label="Playback speed">${[.75, 1, 1.25, 1.5, 2].map(r => `<option value="${r}">${r}×</option>`).join("")}</select>
+          <div class="a-voice"><span class="xs muted">${Icon("volume", 13)} Voice</span><select id="aVoice" class="sm" aria-label="Narrator voice"></select><span class="xs" id="aVoiceNote"></span></div>
+        </div>
+        <p class="lore" data-say>${mission.lore}</p>
+        <div class="content" id="content">${mission.lesson}</div>
+        <div class="task-box" data-say>
+          <div class="t-head">${Icon("target", 15)} Your task</div>
+          <div>${mission.task}</div>
+        </div>
+        <div class="row" style="gap:8px;margin-top:18px">
+          <span class="pill">${Icon("zap", 13)} +${mission.xp} XP</span><span class="pill">${Icon("gold", 13)} +${mission.boss ? 40 : 10} gold</span>${mission.boss ? `<span class="pill">${Icon("gem", 13)} +3 gems</span>` : ""}<span class="xs faint">+25 XP bonus if you pass on your first run</span>
+        </div>
+        <div class="row between" style="margin-top:36px;padding-top:20px;border-top:1px solid var(--border)">
+          ${prevM ? `<a class="btn btn-sm" href="mission.html?m=${prevM.id}">${Icon("arrowLeft", 14)} Step ${prevM.index + 1}</a>` : `<a class="btn btn-sm" href="course.html?c=${course.id}">${Icon("arrowLeft", 14)} Course overview</a>`}
+          ${nextM ? `<a class="btn btn-sm" href="mission.html?m=${nextM.id}">${nextM.boss ? "Boss fight" : "Step " + (nextM.index + 1)} ${Icon("arrowRight", 14)}</a>` : `<a class="btn btn-sm" href="course.html?c=${course.id}">Course overview ${Icon("arrowRight", 14)}</a>`}
+        </div>`;
+      L.querySelectorAll("#content > p").forEach(p => p.dataset.say = "");
+      L.querySelectorAll("#content > pre").forEach(p => p.dataset.say = "Here's a code example. Take a moment to read it on screen.");
+      L.querySelectorAll("[data-say='']").forEach(el => el.dataset.say = el.innerText);
+      const task = L.querySelector(".task-box"); task.dataset.say = "Your task: " + task.innerText.replace(/^Your task\s*/i, "");
+
+      /* ---------- Audio lesson ---------- */
+      if (!window.Narrator || !Narrator.supported) document.getElementById("player").classList.add("hidden");
+      else {
+        Narrator.load(L);
+        const words = Narrator.blocks.reduce((n, b) => n + b.parts.join(" ").split(/\s+/).length, 0);
+        document.getElementById("aStatus").textContent = `Listen to this lesson · about ${Math.max(1, Math.round(words / 150))} min`;
+        document.getElementById("aRate").value = String(Narrator.rate);
+        Narrator.onState = n => {
+          document.getElementById("playBtn").innerHTML = Icon(n.playing ? "pause" : "play", 15);
+          document.getElementById("playBtn").setAttribute("aria-label", n.playing ? "Pause" : "Play audio lesson");
+          document.getElementById("eq").classList.toggle("hidden", !n.playing);
+          document.getElementById("aBar").style.width = (n.progress() * 100) + "%";
+          if (n.playing) document.getElementById("aStatus").textContent = `Reading part ${n.idx + 1} of ${n.blocks.length}`;
+        };
+        document.getElementById("playBtn").onclick = () => Narrator.playing ? Narrator.stop() : Narrator.play();
+        document.getElementById("aRestart").onclick = () => Narrator.restart();
+        document.getElementById("aRate").onchange = e => Narrator.setRate(+e.target.value);
+        const fillVoices = () => {
+          const sel = document.getElementById("aVoice"), opts = Narrator.voiceOptions(), cur = Narrator.voice();
+          sel.innerHTML = opts.map(v => `<option value="${Game.esc(v.name)}" ${cur && cur.name === v.name ? "selected" : ""}>${Game.esc(v.label)}</option>`).join("") || `<option>Default voice</option>`;
+          document.getElementById("aVoiceNote").innerHTML = Narrator.hasNatural() ? `<span style="color:var(--success)">Natural voice</span>` : `<span class="faint">Tip: Edge and Chrome include more natural voices</span>`;
+        };
+        Game.dropdown(document.getElementById("aRate")); Game.dropdown(document.getElementById("aVoice"));
+        fillVoices(); if (window.speechSynthesis) speechSynthesis.addEventListener("voiceschanged", fillVoices);
+        document.getElementById("aVoice").onchange = e => { Narrator.setVoice(e.target.value); if (!Narrator.playing) { Narrator.seq++; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance("Hi, I'll be reading this lesson to you."); const v = Narrator.voice(); if (v) u.voice = v; u.rate = Narrator.rate; speechSynthesis.speak(u); } };
+      }
+
+      /* Byte's button sits in the lesson header instead of floating over the page */
+      (function dockMentor(n) { const fab = document.querySelector(".mentor-fab"), row = document.getElementById("lessonMeta"); if (fab && row) { fab.classList.add("docked"); row.append(fab); } else if (n < 40) setTimeout(() => dockMentor(n + 1), 100); })(0);
+
+      /* ---------- Workspace (a tool-specific environment for this course) ---------- */
+      const ws = Workspace.create(course, mission, { autoCheck: () => run(true) });
+      ws.mount(document.getElementById("pane"));
+      if (ws.editorTheme) window.CQ_EDITOR_THEME = ws.editorTheme;
+      if (ws.usesEditor) {
+        CodeEditor.create(document.getElementById("editorHost"), {
+          value: Game.LS.get(draftKey, null) ?? mission.starter,
+          language: monLang, theme: ws.editorTheme,
+          onChange: v => { Game.LS.set(draftKey, v); resetIdle(); ws.onChange && ws.onChange(v); },
+          onRun: run
+        }).then(ed => { editor = ed; ed.focus(); ws.onChange && ws.onChange(ed.getValue()); });
+      }
+      const getSource = () => ws.usesEditor ? (editor ? editor.getValue() : "") : ws.getSource();
+
+      /* ---------- Boss ---------- */
+      const totalHp = mission.checks.length + ws.extraCount;
+      let bossHp = completed ? 0 : totalHp;
+      if (mission.boss) {
+        document.getElementById("boss").classList.remove("hidden");
+        document.getElementById("bossName").textContent = mission.title.replace("BOSS: ", "");
+        setBoss(bossHp);
+      }
+      function setBoss(hp) {
+        document.getElementById("bossHp").style.width = (hp / totalHp * 100) + "%";
+        document.getElementById("bossHpText").textContent = `HP ${hp}/${totalHp}`;
+      }
+      function damage(amount) {
+        const panel = document.getElementById("boss"), flash = document.getElementById("bossFlash");
+        Game.Sound.play("hit");
+        panel.classList.remove("hit"); void panel.offsetWidth; panel.classList.add("hit");
+        flash.style.width = (bossHp / totalHp * 100) + "%"; flash.style.opacity = .7;
+        setTimeout(() => { flash.style.opacity = 0; }, 120);
+        const r = panel.getBoundingClientRect(), d = document.createElement("div");
+        d.className = "dmg"; d.textContent = "-" + amount; d.style.left = r.left + r.width * (.3 + Math.random() * .4) + "px"; d.style.top = r.top + 4 + "px";
+        document.body.append(d); setTimeout(() => d.remove(), 1000);
+      }
+
+      document.getElementById("reset").onclick = () => {
+        if (!ws.usesEditor) { ws.resetAll(); return; }
+        const bg = Game.modal(`<div class="modal-icon gold">${Icon("reset", 32)}</div><h2>Reset your code?</h2><p class="muted">This replaces your code with the starter template. It can't be undone.</p>
+          <div class="row" style="justify-content:center;margin-top:22px"><button class="btn" data-close>Cancel</button><button class="btn btn-primary" id="doReset">Reset code</button></div>`);
+        bg.querySelector("#doReset").onclick = () => { editor && editor.setValue(mission.starter); bg.remove(); };
+      };
+      document.getElementById("hintBtn").onclick = () => { Mentor.toggle(true); Mentor.ask("Give me a hint"); };
+      document.getElementById("run").onclick = () => run(false);
+
+      let running = false, won = false;
+      async function run(quiet) {
+        if (quiet !== true) quiet = false;
+        if (running || (ws.usesEditor && !editor)) return;
+        running = true;
+        const btn = document.getElementById("run"); btn.disabled = true;
+        const src = getSource(), con = document.getElementById("console");
+        if (!quiet) { runs++; Game.Sound.play("run"); }
+        document.getElementById("runState").innerHTML = `<span style="color:var(--cyan)">${quiet ? "Checking…" : "Running…"}</span>`;
+        if (!quiet) { con.innerHTML = ""; await new Promise(r => setTimeout(r, 200)); }
+        const regex = mission.checks.map(c => ({ msg: c.msg, not: c.not, pass: c.re.test(src) !== !!c.not }));
+        let ex;
+        try { ex = await ws.execute(src, regex); } catch (e) { ex = { html: `<div class="t no">${Game.esc(e.message || e)}</div>`, results: [{ msg: "the program ran without a runtime error", pass: false }] }; }
+        const results = regex.concat(ex.results || []);
+        lastResults = results;
+        const passed = results.filter(r => r.pass).length, all = passed === results.length;
+        let html = ex.html || "";
+        html += `<div class="t c-dim">› ${ws.usesEditor ? "tests" : "objectives"}</div>` + results.map((r, i) => `<div class="t ${r.pass ? "ok" : "no"}" style="animation-delay:${quiet ? 0 : i * .09}s">${Icon(r.pass ? "check" : "x", 14)} ${r.not ? "must not contain: " : ""}${Game.esc(r.msg)}</div>`).join("");
+        con.innerHTML = html; con.scrollTop = ws.usesEditor ? 0 : con.scrollHeight;
+        if (!quiet) results.forEach((r, i) => r.pass && setTimeout(() => Game.Sound.play("pass"), i * 90));
+        document.getElementById("testCount").innerHTML = `<span style="color:${all ? "var(--success)" : passed ? "var(--warning, #fbbf24)" : "var(--danger)"}">${passed}/${results.length} passed</span>`;
+        document.getElementById("runState").textContent = quiet ? "" : `Run #${runs}`;
+        if (mission.boss && !completed) {
+          const newHp = totalHp - passed;
+          if (newHp < bossHp) setTimeout(() => damage(bossHp - newHp), 250);
+          bossHp = newHp; setTimeout(() => setBoss(bossHp), 300);
+        }
+        if (!quiet || all) Mentor.onRun(results, all);
+        btn.disabled = false; running = false;
+        if (all && !(quiet && won)) { won = true; setTimeout(win, mission.boss ? 700 : 450); }
+        else if (!all && !quiet) setTimeout(() => Game.Sound.play("fail"), results.length * 90);
+        if (!ws.usesEditor && ws.focus) ws.focus();
+      }
+
+      function win() {
+        const runBtn = document.getElementById("run");
+        if (completed) { Game.Sound.play("pass"); Game.toast("All tests still pass. Rewards for this step were already collected.", "success", "check"); return; }
+        const r = Game.completeMission(mission, runs <= 1);
+        completed = true;
+        Game.Sound.play(mission.boss ? "boss" : "success");
+        Game.FX.burstFrom(runBtn, { count: mission.boss ? 200 : 110, spread: mission.boss ? 1.3 : 1 });
+        Game.FX.floatText(runBtn, `+${r.xp} XP`, "var(--accent-text)");
+        document.querySelectorAll(".stepper a.current").forEach(a => a.insertAdjacentHTML("afterbegin", Icon("check", 12)));
+        const nextHref = nextM ? `mission.html?m=${nextM.id}` : `course.html?c=${course.id}`;
+        setTimeout(() => {
+          const bg = Game.modal(`
+            <div class="modal-icon ${mission.boss ? "gold" : "success"}">${Icon(mission.boss ? "crown" : "check", 36)}</div>
+            <div class="eyebrow">${mission.boss ? "Boss defeated" : `Step ${info.step} of ${info.steps} complete`}</div>
+            <h2>${Game.esc(mission.title.replace("BOSS: ", ""))}</h2>
+            <p class="muted small">${course.name} · Chapter ${info.chapter}: ${info.chapterName}</p>
+            <div class="reward-row">
+              <div class="reward"><b class="stat-xp" data-r="${r.xp}">0</b><span class="xs muted">XP${runs <= 1 ? " · first try" : ""}</span></div>
+              <div class="reward"><b class="stat-gold" data-r="${r.gold}">0</b><span class="xs muted">Gold</span></div>
+              ${r.gems ? `<div class="reward"><b class="stat-gem" data-r="${r.gems}">0</b><span class="xs muted">Gems</span></div>` : ""}
+            </div>
+            <div class="row" style="justify-content:center">
+              <a class="btn" href="course.html?c=${course.id}">Course overview</a>
+              <a class="btn btn-primary" href="${nextHref}">${nextM ? (nextM.boss ? "Start boss fight" : `Next: Step ${nextM.index + 1}`) : "Finish chapter"} ${Icon("arrowRight", 15)}</a>
+            </div>`);
+          bg.querySelectorAll("[data-r]").forEach((el, i) => setTimeout(() => { Game.FX.countUp(el, +el.dataset.r, 700); Game.Sound.play("coin"); }, 250 + i * 180));
+        }, 650);
+      }
+
+      document.body.dataset.mentor = "";
+      Mentor.init({ mission, course, language: mission.lang, getCode: getSource, getResults: () => lastResults });
+      let idle; function resetIdle() { clearTimeout(idle); idle = setTimeout(() => { if (!completed) { Mentor.say("Still working on it? I can give you a hint whenever you want one."); Mentor.ping(); } }, 120000); }
+      resetIdle();
+    }
+  </script>
+</body>
+</html>

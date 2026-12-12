@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeQuest — Courses</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <main class="container page">
+    <div class="reveal"><h1 style="font-size:28px;margin:0 0 8px">All courses</h1>
+      <p class="muted" style="max-width:640px">Each course shows what it builds on. Those are recommendations only: if you already know the basics, start wherever you like.</p></div>
+    <div class="row between reveal" style="margin:28px 0 20px">
+      <div class="filters" id="filters"><button class="active" data-f="all">All</button><button data-f="Beginner">Beginner</button><button data-f="Intermediate">Intermediate</button><button data-f="Advanced">Advanced</button></div>
+      <div class="row" style="gap:10px;flex-wrap:nowrap"><select id="path" class="select career" aria-label="Career path"><option value="">Any career path</option></select>
+      <input type="text" id="search" placeholder="Search courses…" style="max-width:260px;height:36px"></div>
+    </div>
+    <div class="grid course-grid" id="grid"></div>
+    <p class="muted" id="empty" style="display:none;text-align:center;padding:40px">No courses match your search.</p>
+  </main>
+  <script src="js/data.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/mentor.js"></script>
+  <script>
+    Game.load(); Game.nav("courses");
+    let f = "all", q = "", path = new URLSearchParams(location.search).get("path") || "";
+    const sel = document.getElementById("path");
+    sel.innerHTML += CAREER_PATHS.map(p => `<option value="${p.id}">${p.name}</option>`).join(""); sel.value = path;
+    sel.onchange = () => { path = sel.value; render(); };
+    Game.dropdown(sel);
+    function render() {
+      const P = CAREER_PATHS.find(p => p.id === path);
+      let list = COURSES.filter(c => (f === "all" || c.level === f) && (!P || P.courses.includes(c.id)) && (!q || (c.name + c.blurb + c.region + (c.careers || []).join(" ") + (c.aliases || []).join(" ")).toLowerCase().includes(q)));
+      if (P) list.sort((a, b) => P.courses.indexOf(a.id) - P.courses.indexOf(b.id));
+      document.getElementById("grid").innerHTML = list.map((c, i) => Game.courseCard(c, i * .03)).join("");
+      document.getElementById("empty").style.display = list.length ? "none" : "block";
+      Game.FX.reveal();
+    }
+    document.getElementById("filters").onclick = e => { const b = e.target.closest("button"); if (!b) return; f = b.dataset.f; document.querySelectorAll("#filters button").forEach(x => x.classList.toggle("active", x === b)); render(); };
+    document.getElementById("search").oninput = e => { q = e.target.value.trim().toLowerCase(); render(); };
+    render();
+  </script>
+</body>
+</html>

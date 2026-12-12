@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeQuest — Learn to code by playing</title>
+  <meta name="description" content="Learn to program by writing real code. 20 courses with graded steps, from Python and SQL to Go and security, with an AI mentor at your side.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <main class="container">
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <h1 class="reveal">Learn to program by writing real code.</h1>
+          <p class="lead reveal" style="--d:.05s">Twenty courses, from your first <span class="mono">print()</span> to SQL, Go and security. Every step runs your code in the browser and checks it with tests, so you always know whether it works.</p>
+          <div class="row reveal" style="margin-top:28px;--d:.1s" id="heroCtas">
+            <a class="btn btn-primary btn-lg" href="login.html#signup">Create a free account</a>
+            <a class="btn btn-lg" href="login.html">Log in</a>
+          </div>
+          <p class="xs faint reveal" id="guestHint" style="margin-top:14px;--d:.12s">Or try it as a guest. Nothing to install.</p>
+        </div>
+        <div class="reveal" style="--d:.1s">
+          <div class="mock" aria-hidden="true">
+            <div class="mock-bar"><span class="xs muted">Python · Chapter 1 · Step 4 of 4</span><span class="pill danger" style="margin-left:auto;height:20px;font-size:11px">Boss</span></div>
+            <div class="mock-body">
+              <div class="mock-lesson">
+                <div class="xs muted">Hollowmere</div>
+                <div style="font-weight:600;font-size:15px;margin:4px 0 8px">Sumbrand, the Tallykeeper</div>
+                <p class="muted" style="font-size:12.5px">Sum every hit with a <span class="mono">for</span> loop and return the total.</p>
+                <div style="margin-top:14px" class="xs muted">Boss HP</div>
+                <div class="boss-hp" style="margin-top:6px"><i id="mockHp" style="width:100%"></i></div>
+                <div class="row" style="margin-top:16px;gap:8px;align-items:flex-start;flex-wrap:nowrap">
+                  <span id="mockMark" style="width:24px;flex:none"></span>
+                  <div class="msg bot" style="font-size:12px;padding:8px 10px;max-width:none">Nice loop. Don't forget to <span class="mono">return</span>.</div>
+                </div>
+              </div>
+              <div>
+                <div class="mock-code" id="mockCode"></div>
+                <div class="mock-tests" id="mockTests"><span class="faint">Waiting for run…</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="reveal">
+      <p class="small muted" id="countLine" style="margin-bottom:12px"></p>
+      <div class="langs" id="langs"></div>
+    </section>
+
+    <section id="how">
+      <div class="big-head reveal"><h2>How a lesson works</h2><p>Each step teaches one idea, then asks you to use it.</p></div>
+      <ol class="how-list reveal">
+        <li><b>Read or listen.</b> A short explanation with one example. You can have it read aloud and change the voice and speed.</li>
+        <li><b>Write the code.</b> Use the same kind of tool the job uses: an editor, a terminal, a database, a 3D viewport.</li>
+        <li><b>Run the tests.</b> Your code runs for real. Each passing test takes health off the chapter's boss.</li>
+      </ol>
+    </section>
+
+    <section id="features">
+      <div class="big-head reveal"><h2>Why it keeps you practicing</h2><p>The game parts are there to bring you back tomorrow, not to fill time.</p></div>
+      <dl class="feature-list reveal" id="features-grid"></dl>
+    </section>
+
+    <section id="world">
+      <div class="big-head reveal"><h2>Meridian was written in code. Then it started to rot.</h2>
+        <p>The Architects built Meridian as one enormous program. They left long ago, and the code they left behind has been decaying into <b style="color:var(--text)">Wardens</b>: bugs that grew minds of their own. The Lantern Guild trains Scribes to read the Source and put them down, one region at a time.</p></div>
+      <div class="grid world-grid" id="worldGrid"></div>
+    </section>
+
+    <section id="careers">
+      <div class="big-head reveal"><h2>Career paths</h2><p>Each path lists the courses that cover the skills employers ask for in that role, in a sensible order. They're recommendations, not locks, so start wherever you like.</p></div>
+      <div class="career-grid" id="pathsGrid"></div>
+    </section>
+
+    <section>
+      <div class="section-head reveal" style="margin-top:96px"><div><h2 style="font-size:26px">Good first courses</h2></div><a class="btn" href="courses.html">View all courses ${Icon("arrowRight", 15)}</a></div>
+      <div class="grid course-grid" id="preview"></div>
+    </section>
+
+    <section class="cta-band reveal">
+      <h2>Start with ten minutes.</h2>
+      <p class="muted" style="max-width:520px;margin-top:8px">Your first step takes about that long. Make an account to save progress, or start as a guest and keep your progress when you sign up later.</p>
+      <div class="row" style="margin-top:22px">
+        <a class="btn btn-primary btn-lg" href="login.html#signup">Create a free account</a>
+        <a class="btn btn-lg" href="login.html">Continue as guest</a>
+      </div>
+    </section>
+  </main>
+  <footer class="site"><div class="container row between"><span class="row" style="gap:8px"><span style="width:18px;display:inline-block" id="footMark"></span>CodeQuest</span><span>Open source</span></div></footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/mentor.js"></script>
+  <script>
+    // Replace inline icon placeholders written in static markup
+    document.querySelectorAll("main, footer").forEach(root => root.innerHTML = root.innerHTML.replace(/\$\{Icon\("(\w+)", (\d+)\)\}/g, (_, n, s) => Icon(n, +s)).replace(/\$\{Icon\}/g, Icon("arrowRight", 14)));
+    Game.load();
+    Game.nav("");
+    if (Game.state) { document.getElementById("guestHint").remove(); document.querySelector(".cta-band").remove(); }
+    if (Game.state) document.getElementById("heroCtas").innerHTML = `<a class="btn btn-primary btn-lg" href="map.html">Go to your dashboard ${Icon("arrowRight", 16)}</a><a class="btn btn-lg" href="courses.html">Browse courses</a>`;
+    document.getElementById("mockMark").innerHTML = Game.mark();
+        document.getElementById("footMark").innerHTML = Game.mark();
+
+    document.getElementById("langs").innerHTML = COURSES.map(c => `<a href="course.html?c=${c.id}">${c.name}</a>`).join("");
+
+    const feats = [
+      ["Boss fights", "Every chapter ends with a harder problem. Each test you pass takes a chunk off its health bar."],
+      ["XP and ranks", "Steps give XP, with a bonus when you pass on the first run. Ranks go from Initiate to Luminary."],
+      ["A mentor that doesn't spoil it", "Byte gives hints, explains failing tests and suggests what to learn next, without handing over the answer."],
+      ["Streaks with a safety net", "Daily goals and streaks, plus streak freezes so one busy day doesn't reset everything."],
+      ["Audio lessons", "Any lesson can be read aloud, with the current paragraph highlighted."],
+      ["A small shop", "Spend gold and gems on hints, streak freezes, titles and avatar frames."]
+    ];
+    document.getElementById("features-grid").innerHTML = feats.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join("");
+
+    document.getElementById("countLine").textContent = `${COURSES.length} courses, ${COURSES.reduce((n, c) => n + c.missions.length, 0)} graded steps`;
+    document.getElementById("worldGrid").innerHTML = ["python", "git", "sql", "hacking"].map((id, k) => { const c = findCourse(id), boss = c.missions.find(m => m.boss);
+      return `<a class="card card-lg reveal world-card" style="--c:${c.color};--d:${k * .06}s" href="course.html?c=${id}"><div class="eyebrow" style="color:${c.color}">${c.region}</div><p class="muted small" style="margin:8px 0 14px">${c.story}</p><div class="row" style="gap:8px"><span class="mono-tile sm" style="--c:${c.color}">${c.mono}</span><span class="small"><span class="faint">Warden:</span> ${Game.esc(boss.title.replace("BOSS: ", ""))}</span></div></a>`; }).join("");
+    document.getElementById("pathsGrid").innerHTML = CAREER_PATHS.map((p, k) => `<div class="card card-lg career-card reveal" style="--d:${k * .05}s"><h3>${p.name}</h3><p class="muted small">${p.desc}</p>
+      ${p.courses.map((id, i) => { const c = findCourse(id); return `<a class="path-step" href="course.html?c=${id}"><span class="mono xs faint" style="width:18px">${String(i + 1).padStart(2, "0")}</span><span class="mono-tile sm" style="--c:${c.color}">${c.mono}</span><span style="flex:1">${c.name}</span><span class="pill" style="height:20px;font-size:11px">${c.level}</span></a>`; }).join("")}</div>`).join("");
+
+    document.getElementById("preview").innerHTML = ["python", "js", "sql", "ts"].map((id, i) => Game.courseCard(findCourse(id), i * .05)).join("");
+
+    // Animated editor demo
+    const lines = [
+      ["def damage_total(hits):", '<span class="tk-k">def</span> <span class="tk-f">damage_total</span>(hits):'],
+      ["    total = 0", '    total = <span class="tk-n">0</span>'],
+      ["    for h in hits:", '    <span class="tk-k">for</span> h <span class="tk-k">in</span> hits:'],
+      ["        total += h", "        total += h"],
+      ["    return total", '    <span class="tk-k">return</span> total']
+    ];
+    const codeEl = document.getElementById("mockCode"), tests = document.getElementById("mockTests"), hp = document.getElementById("mockHp");
+    async function demo() {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      codeEl.innerHTML = ""; tests.innerHTML = '<span class="faint">Waiting for run…</span>'; hp.style.width = "100%";
+      for (let i = 0; i < lines.length; i++) {
+        const row = document.createElement("div"); codeEl.append(row);
+        const [plain, html] = lines[i];
+        for (let k = 0; k <= plain.length; k++) { row.innerHTML = `<span class="ln">${i + 1}</span>${Game.esc(plain.slice(0, k))}<span class="caret"></span>`; await wait(plain[k] === " " ? 12 : 38); }
+        row.innerHTML = `<span class="ln">${i + 1}</span>${html}`;
+      }
+      await wait(500); tests.innerHTML = "";
+      const checks = ["function defined", "loops over hits", "adds to total", "returns total"];
+      for (let i = 0; i < checks.length; i++) { await wait(380); tests.insertAdjacentHTML("beforeend", `<div class="ok">${Icon("check", 12)} ${checks[i]}</div>`); hp.style.width = (100 - (i + 1) * 25) + "%"; }
+      await wait(300); tests.insertAdjacentHTML("beforeend", `<div style="color:var(--gold);margin-top:4px">Boss defeated · +175 XP · +40 gold · +3 gems</div>`);
+      await wait(4200); demo();
+    }
+    demo();
+    Game.FX.reveal();
+  </script>
+</body>
+</html>

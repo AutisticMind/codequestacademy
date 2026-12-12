@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeQuest — Course</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <main class="container page" id="main"></main>
+  <script src="js/data.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/mentor.js"></script>
+  <script>
+    if (Game.requireAuth()) {
+      Game.nav("courses");
+      const c = findCourse(new URLSearchParams(location.search).get("c")) || COURSES[0];
+      const s = Game.state;
+      document.title = `CodeQuest — ${c.name}`;
+      render();
+
+      function render() {
+        const p = Game.courseProgress(c), next = Game.nextStep(c), pre = Game.prereqs(c), met = Game.prereqsMet(c);
+        const allDone = p.done === p.total;
+        let callout = "";
+        if (pre.length && !met) callout = `<div class="callout warn reveal">${Icon("info", 18)}<div style="flex:1"><b style="color:var(--text)">Recommended before this course:</b> ${pre.filter(x => !x.done).map(x => `<a href="course.html?c=${x.course.id}" style="text-decoration:underline">${x.course.name}</a>`).join(" and ")}.
+          This isn't required. If you already know the basics, you can start right away.<div class="row" style="margin-top:12px;gap:8px"><button class="btn btn-sm" id="known">${Icon("check", 14)} I already know this</button>${pre.filter(x => !x.done).map(x => `<a class="btn btn-sm btn-ghost" href="course.html?c=${x.course.id}">Go to ${x.course.name}</a>`).join("")}</div></div></div>`;
+        else if (pre.length) callout = `<div class="callout ok reveal">${Icon("checkCircle", 18)}<div>You're ready for this course. ${s.known.includes(c.id) && !pre.every(x => x.done) ? "You marked the recommended courses as already known." : "You've completed the recommended courses."}</div></div>`;
+
+        const stepRow = (m, i, total) => {
+          const done = !!s.done[m.id], current = !done && m.id === next.id;
+          const cls = done ? "done" : current ? "current" : "";
+          const dot = done ? Icon("check", 15) : m.boss ? Icon("crown", 14) : String(i + 1);
+          return `<a class="step ${cls} ${m.boss ? "boss" : ""}" style="--c:${c.color}" href="mission.html?m=${m.id}" data-step="${m.id}">
+            <span class="dot">${dot}</span>
+            <div class="s-body"><b>${Game.esc(m.title.replace("BOSS: ", ""))}${m.boss ? ' <span class="pill danger" style="height:20px;font-size:11px;margin-left:6px">Boss</span>' : ""}</b>
+              <small>Step ${i + 1} of ${total} · +${m.xp} XP · ${m.boss ? "40 gold · 3 gems" : "10 gold"}</small></div>
+            ${done ? `<span class="pill success">Completed</span>` : current ? `<span class="btn btn-sm btn-primary">${Icon("play", 13)} ${p.done === 0 ? "Start" : "Continue"}</span>` : `<span class="xs faint">${Icon("chevronRight", 16)}</span>`}
+          </a>`;
+        };
+        const nextCh = next.ch || 0;
+        const chapterBlocks = c.chapters.map((ch, ci) => {
+          const list = Game.chapterMissions(c, ci);
+          if (!list.length) return `<div class="chapter locked reveal"><div class="chapter-head"><span class="ch-num">Chapter ${ci + 1}</span><h3>${ch}</h3><span class="pill">${Icon("lock", 12)} Coming soon</span></div></div>`;
+          const d = list.filter(m => s.done[m.id]).length, complete = d === list.length;
+          return `<div class="chapter ${ci === nextCh ? "current" : ""} reveal" style="--c:${c.color}">
+            <div class="chapter-head"><span class="ch-num">Chapter ${ci + 1}</span><h3>${ch}</h3><span class="pill ${complete ? "success" : ci === nextCh ? "accent" : ""}">${complete ? "Completed" : `${d}/${list.length} steps`}</span></div>
+            <div class="steps">${list.map((m, i) => stepRow(m, i, list.length)).join("")}</div></div>`;
+        }).join("");
+
+        document.getElementById("main").innerHTML = `
+          <nav class="crumbs reveal"><a href="courses.html">Courses</a>${Icon("chevronRight", 14)}<span style="color:var(--text)">${c.name}</span></nav>
+          <header class="course-head reveal">
+            <span class="mono-tile lg" style="--c:${c.color}">${c.mono}</span>
+            <div><div class="eyebrow" style="color:${c.color}">${c.region}</div><h1 style="margin:4px 0 8px">${c.name}</h1>
+              <p class="muted" style="max-width:640px">${c.blurb}</p>
+              ${c.story ? `<p class="story" style="--c:${c.color};max-width:640px;margin-top:14px">${c.story}</p>` : ""}
+              <div class="row" style="gap:8px;margin-top:14px"><span class="pill">${c.level}</span><span class="pill">${Icon("clock", 13)} ~${c.hours} hours</span><span class="pill">${Icon("layers", 13)} ${c.chapters.length} chapters</span><span class="pill">${Icon("book", 13)} Audio lessons</span></div></div>
+          </header>
+          <div class="course-layout">
+            <div class="stack">
+              ${callout}
+              ${chapterBlocks}
+            </div>
+            <aside class="side-sticky">
+              <div class="card reveal">
+                <div class="card-title">${Icon("route", 17)}Your position</div>
+                <div class="row between" style="font-size:14px"><span class="muted">Chapter</span><b>${nextCh + 1} of ${c.chapters.length}</b></div>
+                <div class="row between" style="font-size:14px;margin-top:6px"><span class="muted">Step</span><b>${allDone ? "Course complete" : `${Game.stepInfo(c, next).step} of ${Game.stepInfo(c, next).steps}`}</b></div>
+                <div class="bar lg" style="--c:${c.color};margin:16px 0 8px"><i style="width:${p.pct}%"></i></div>
+                <div class="xs faint">${p.pct}% of the course complete</div>
+                <a class="btn btn-primary btn-block" style="margin-top:16px" href="mission.html?m=${next.id}" data-step="${next.id}">${Icon("play", 14)} ${allDone ? "Review last step" : p.done ? `Continue: ${Game.esc(next.title.replace("BOSS: ", ""))}` : "Start course"}</a>
+              </div>
+              ${c.careers ? `<div class="card reveal"><div class="card-title">${Icon("award", 17)}Where this leads</div>
+                <div class="careers">${c.careers.map(j => `<span class="career-tag">${Game.esc(j)}</span>`).join("")}</div>
+                ${CAREER_PATHS.some(pa => pa.courses.includes(c.id)) ? `<p class="xs faint" style="margin-top:12px">Part of the ${CAREER_PATHS.filter(pa => pa.courses.includes(c.id)).map(pa => `<a href="courses.html?path=${pa.id}" style="color:var(--accent-text)">${pa.name}</a>`).join(", ")} path${CAREER_PATHS.filter(pa => pa.courses.includes(c.id)).length > 1 ? "s" : ""}.</p>` : ""}</div>` : ""}
+              ${pre.length ? `<div class="card reveal"><div class="card-title">${Icon("info", 17)}Recommended background</div>
+                ${pre.map(x => `<a class="prereq-item" href="course.html?c=${x.course.id}"><span class="mono-tile sm" style="--c:${x.course.color}">${x.course.mono}</span><span style="flex:1">${x.course.name}</span>${x.done ? `<span class="pill success">Done</span>` : `<span class="xs faint">${x.pct}%</span>`}</a>`).join("")}
+                <p class="xs faint" style="margin-top:10px">Optional. Skip it if you already know these topics.</p></div>` : ""}
+              <div class="card reveal"><div class="card-title">${Icon("target", 17)}What you'll learn</div>
+                ${c.chapters.map((ch, i) => `<div class="prereq-item"><span class="mono xs faint" style="width:22px">${String(i + 1).padStart(2, "0")}</span><span style="flex:1;${Game.chapterMissions(c, i).length ? "" : "color:var(--muted)"}">${ch}</span></div>`).join("")}</div>
+            </aside>
+          </div>`;
+
+        const known = document.getElementById("known");
+        if (known) known.onclick = () => { Game.markKnown(c); Game.Sound.play("unlock"); Game.toast(`Got it. Recommendations for ${c.name} are hidden.`, "success", "check"); render(); };
+        document.querySelectorAll("[data-step]").forEach(a => a.addEventListener("click", e => {
+          if (Game.prereqsMet(c)) return;
+          e.preventDefault(); Game.gate(c, () => location.href = a.href);
+        }));
+        Game.FX.reveal();
+      }
+    }
+  </script>
+</body>
+</html>
